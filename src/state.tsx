@@ -119,7 +119,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
   return (
     <AppContext.Provider value={{ demo, set, reset, t, toast }}>
       {children}
-      <span className="ver-badge" title="Prototype version being tested">{demo.version === 'b' ? 'B' : 'A'}</span>
       {toastData && (
         <div className="toast" role="status" key={toastData.id}>
           <span>{toastData.msg}</span>

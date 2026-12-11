@@ -7,7 +7,7 @@ const dialogButton = (page: Page, name: string) => page.getByRole('dialog').getB
 
 test('version can be chosen on the login page and survives logging in', async ({ page }) => {
   await page.goto('/#/')
-  await button(page, 'B · improved').click()
+  await button(page, 'Version 2 · improved').click()
   await button(page, 'Teacher').click()
   await button(page, 'Log in').click()
   await expect(page.getByRole('combobox', { name: /Search pupils/ })).toBeVisible()

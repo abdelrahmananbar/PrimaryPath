@@ -49,5 +49,13 @@ h1, h2, h3, p { margin: 0; }
 .modal { background: #fff; border-radius: 16px; width: 100%; padding: 24px; box-shadow: 0 20px 60px rgb(16 24 40 / .3); max-height: calc(100vh - 32px); overflow: auto; }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
 
-/* Small A/B marker so facilitators and screen recordings show which version is running. */
-.ver-badge { position: fixed; left: 8px; bottom: 8px; z-index: 95; width: 22px; height: 22px; display: grid; place-items: center; border-radius: 6px; background: rgb(16 24 40 / .55); color: #fff; font: 600 12px 'Inter Tight', sans-serif; pointer-events: none; }
+/* Floating switch between version 1 (original) and version 2 (heuristic fixes), on every page. */
+.vswitch { position: fixed; left: 12px; bottom: 12px; z-index: 95; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; font: 500 13px 'Inter Tight', sans-serif; color: #101828; }
+.vswitch-bar { display: flex; align-items: center; gap: 2px; background: #101828; padding: 4px; border-radius: 10px; box-shadow: 0 6px 20px rgb(16 24 40 / .3); }
+.vswitch-bar button { padding: 5px 9px; border-radius: 7px; color: #c7cddb; font-weight: 600; white-space: nowrap; }
+.vswitch-bar button[aria-pressed='true'] { background: #fff; color: #101828; }
+.vswitch-bar .vswitch-info { display: flex; align-items: center; color: #8fc1ff; padding: 5px 7px; }
+.vswitch-notes { background: #fff; border: 1px solid #e4e7ef; border-radius: 10px; padding: 12px 14px; width: 300px; max-width: calc(100vw - 24px); box-shadow: 0 10px 30px rgb(16 24 40 / .2); line-height: 1.45; }
+.vswitch-notes ul { margin: 6px 0 0; padding-left: 18px; }
+@media (max-width: 640px) { .vswitch { bottom: 96px; left: 8px; } }
+@media print { .vswitch { display: none; } }

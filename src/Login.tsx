@@ -89,8 +89,8 @@ export default function Login() {
       </form>
       <div className="row wrapr" role="group" aria-label="Prototype version" style={{ fontSize: 15, gap: 8, justifyContent: 'center' }}>
         <span className="soft">Prototype version (for testing):</span>
-        <button type="button" className="chip" aria-pressed={demo.version === 'a'} onClick={() => set({ version: 'a' })}>A · original</button>
-        <button type="button" className="chip" aria-pressed={demo.version === 'b'} onClick={() => set({ version: 'b' })}>B · improved</button>
+        <button type="button" className="chip" aria-pressed={demo.version === 'a'} onClick={() => set({ version: 'a' })}>Version 1 · original</button>
+        <button type="button" className="chip" aria-pressed={demo.version === 'b'} onClick={() => set({ version: 'b' })}>Version 2 · improved</button>
       </div>
     </main>
   )

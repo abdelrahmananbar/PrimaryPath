@@ -2,6 +2,7 @@ import { useEffect } from 'react'
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { stopSpeaking } from './state'
 import Login from './Login'
+import VersionSwitch from './VersionSwitch'
 import { MapPage, MyExams, NewExamPaper } from './student/Home'
 import { CheckPaper, PickPaper, Sent } from './student/Upload'
 import { Mailbox, Result } from './student/Result'
@@ -21,6 +22,8 @@ export default function App() {
   }, [pathname])
 
   return (
+    <>
+    <VersionSwitch />
     <Routes>
       <Route path="/" element={<Login />} />
       <Route path="/s/map" element={<MapPage />} />
@@ -54,5 +57,6 @@ export default function App() {
       <Route path="/counsellor" element={<Counsellor />} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
+    </>
   )
 }
