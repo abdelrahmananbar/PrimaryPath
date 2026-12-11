@@ -2,7 +2,7 @@ import { useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Camera, Check, Eye, FileText, FolderOpen, Layers, Lightbulb, Lock, Map as MapIcon, RotateCcw, Send, Upload as UploadIcon, X } from 'lucide-react'
 import { Art } from '../art'
-import { Modal, useApp } from '../state'
+import { Modal, useApp, useV2 } from '../state'
 import { BackBtn, Pip, Spread, Student, UploadSteps } from './Shell'
 
 // Selected pages stay in memory for this visit; nothing is uploaded anywhere.
@@ -121,10 +121,12 @@ function Paper({ page }: { page: PageImg }) {
 
 export function CheckPaper() {
   const { t, toast } = useApp()
+  const v2 = useV2()
   const nav = useNavigate()
   const [pages, setPages] = useState<PageImg[]>(() => (pagesStore.length ? pagesStore : samplePages(false)))
   const [confirm, setConfirm] = useState(false)
   const [ticks, setTicks] = useState([false, false, false])
+  const [removed, setRemoved] = useState<{ n: number; before: PageImg[] } | null>(null)
   const blurryAt = pages.findIndex((p) => p.blurry)
   const hasBlurry = blurryAt >= 0
 
@@ -160,11 +162,21 @@ export function CheckPaper() {
                   <h3 className="dsp" style={{ fontSize: 21 }}>{t(`Page ${i + 1}`, `Seite ${i + 1}`)}</h3>
                   <div className="row wrapr" style={{ justifyContent: 'center' }}>
                     <button className="pill sm" onClick={() => update(pages.map((x) => (x.id === p.id ? { ...x, blurry: false } : x)))}><Camera size={18} /> {t('Retake', 'Neu')}</button>
-                    <button className="pill sm" disabled={pages.length === 1} style={{ opacity: pages.length === 1 ? 0.5 : 1 }} onClick={() => update(pages.filter((x) => x.id !== p.id))}><X size={18} /> {t('Remove', 'Weg')}</button>
+                    <button className="pill sm" disabled={pages.length === 1} style={{ opacity: pages.length === 1 ? 0.5 : 1 }} onClick={() => {
+                      const before = pages
+                      update(pages.filter((x) => x.id !== p.id))
+                      if (v2) setRemoved({ n: i + 1, before })
+                    }}><X size={18} /> {t('Remove', 'Weg')}</button>
                   </div>
                 </div>
               ))}
             </div>
+            {v2 && removed && (
+              <div className="row sb wrapr" role="status" style={{ background: 'var(--pink-tint)', border: '3px solid var(--ink)', borderRadius: 16, padding: '10px 14px', fontSize: 19, fontWeight: 700 }}>
+                {t(`Page ${removed.n} is gone.`, `Seite ${removed.n} ist weg.`)}
+                <button className="pill sm" onClick={() => { update(removed.before); setRemoved(null) }}><RotateCcw size={18} /> {t('Bring it back', 'Zurückholen')}</button>
+              </div>
+            )}
             <button className="drop row dsp" style={{ flexDirection: 'row', justifyContent: 'center', fontSize: 21 }} onClick={() => update([...pages, { id: nextId++ }])}>
               <Camera size={30} /> {t('Add another page', 'Noch eine Seite')}
             </button>
@@ -207,6 +219,11 @@ export function CheckPaper() {
                 {c}
               </label>
             ))}
+            {v2 && ticks.includes(false) && (
+              <p className="row" role="status" style={{ fontSize: 19, fontWeight: 700, gap: 10, background: 'var(--sun-tint)', border: '3px solid var(--ink)', borderRadius: 14, padding: '10px 14px' }}>
+                <Lock size={22} /> {t(`Tick ${ticks.filter((x) => !x).length} more box${ticks.filter((x) => !x).length === 1 ? '' : 'es'} to send.`, `Hake noch ${ticks.filter((x) => !x).length} Kästchen an, dann kannst du senden.`)}
+              </p>
+            )}
             <div className="row sb wrapr">
               <button className="pill" onClick={() => setConfirm(false)}>{t('Go back', 'Zurück')}</button>
               <button

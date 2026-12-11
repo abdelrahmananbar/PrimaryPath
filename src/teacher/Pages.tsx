@@ -1,12 +1,14 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { AlertTriangle, ArrowRight, Bell, Calendar, Check, CheckCircle2, ChevronRight, CircleCheck, ClipboardCheck, Clock, FileText, Flag, Info, MessageSquare, PartyPopper, Pencil, Plus, RefreshCw, Send, Shield, Sparkles, Star, TrendingDown, TrendingUp, Users, X } from 'lucide-react'
-import { Modal, useApp } from '../state'
+import { Modal, useApp, useV2 } from '../state'
 import { AiBox, Confirm, Sparkline, Teacher, Trend } from './Shell'
 
 export function Home() {
   const nav = useNavigate()
   const { demo } = useApp()
+  const v2 = useV2()
+  const pupils = v2 ? 'pupils' : 'students'
   const kpis = [
     { n: '6', l: 'Exams this term', s: '1 waiting to be graded', c: 'var(--t-blue)', bg: 'var(--t-blue-tint)', icon: FileText, to: '/t/exams', sc: 'inherit' },
     { n: '76%', l: 'Class average', s: '+4% vs last month', c: 'var(--t-ok)', bg: 'var(--t-ok-tint)', icon: TrendingUp, to: '/t/insights', sc: 'var(--t-ok)' },
@@ -19,7 +21,7 @@ export function Home() {
         <div className="row sb wrapr">
           <div className="col" style={{ gap: 10 }}>
             <h1 className="t1">Good morning, Ms. Salma</h1>
-            <div className="row wrapr"><select className="input" style={{ width: 172 }} aria-label="Class" defaultValue="4B"><option value="4B">Class 4B · Maths</option></select><span className="sub">26 students · Thursday, 12 November</span></div>
+            <div className="row wrapr"><select className="input" style={{ width: 172 }} aria-label="Class" defaultValue="4B"><option value="4B">Class 4B · Maths</option></select><span className="sub">26 {pupils} · Thursday, 12 November</span></div>
           </div>
           <button className="tbtn pri" style={{ padding: '12px 32px' }} onClick={() => nav('/t/new/choose')}><Plus size={20} /> New exam</button>
         </div>
@@ -27,7 +29,7 @@ export function Home() {
           <div className="col" style={{ gap: 14 }}>
             <span className="tag" style={{ alignSelf: 'flex-start', background: 'rgb(255 255 255 / .2)', color: '#fff' }}>Next up</span>
             <h2 style={{ fontSize: 30, fontWeight: 700 }}>Grade the Fractions quiz</h2>
-            <p style={{ lineHeight: 1.5, opacity: .9 }}>All 26 papers are in. The AI has pre-graded them — you check and confirm every grade before students see anything.</p>
+            <p style={{ lineHeight: 1.5, opacity: .9 }}>All 26 papers are in. The AI has pre-graded them — you check and confirm every grade before {pupils} see anything.</p>
             <div className="row wrapr small" style={{ gap: 20 }}>
               <span className="row" style={{ gap: 6 }}><Calendar size={15} /> Class 4B, Maths</span>
               <span className="row" style={{ gap: 6 }}><ClipboardCheck size={15} /> 9 questions</span>
@@ -435,6 +437,10 @@ export function Alerts() {
   const [drop, setDrop] = useState(3)
   const [times, setTimes] = useState(3)
   const [auto, setAuto] = useState(false)
+  const v2 = useV2()
+  // Version B: say what is wrong with a rule and how to fix it, instead of silently accepting it.
+  const ruleErr = (n: number) => (!Number.isInteger(n) || n < 2 || n > 6 ? 'Enter a whole number from 2 to 6.' : '')
+  const rulesBad = v2 && (!!ruleErr(drop) || !!ruleErr(times))
   const alerts = [
     { id: 'youssef', n: 'Youssef T.', tag: 'Decline', tagC: 'bad', icon: TrendingDown, title: 'Grades dropping in Maths and Science', body: 'Down in 3 exams in a row: Maths 78% to 52%, Science 81% to 66%.', cta: 'Review', pri: true, to: '/t/alerts/youssef', av: 'bad' },
     { id: 'lina', n: 'Lina A.', tag: 'Red flag', tagC: 'warn', icon: Flag, title: 'Same mistake 3 times', body: 'Compared the top numbers only in Q4, Q6 and Q8. Fraction Guardian assigned, practice not finished yet.', cta: 'View progress', pri: false, to: '/t/classes/lina', av: 'warn' },
@@ -468,10 +474,10 @@ export function Alerts() {
           <div className="col" style={{ gap: 16 }}>
             <div className="row sb"><h2 className="t2" style={{ fontSize: 20 }}>Alert rules</h2><button aria-label="Close" onClick={() => setRules(false)}><X size={20} /></button></div>
             <p className="sub">Choose when PrimaryPath tells you about a pupil.</p>
-            <div><b style={{ fontWeight: 600 }}>Grades dropping</b><div className="row">When scores drop in <input className="input" style={{ width: 70 }} type="number" min={2} max={6} aria-label="Exams in a row" value={drop} onChange={(e) => setDrop(Number(e.target.value))} /> exams in a row</div></div>
-            <div><b style={{ fontWeight: 600 }}>Same mistake</b><div className="row">When a pupil makes the same mistake <input className="input" style={{ width: 70 }} type="number" min={2} max={6} aria-label="Times" value={times} onChange={(e) => setTimes(Number(e.target.value))} /> times</div></div>
+            <div><b style={{ fontWeight: 600 }}>Grades dropping</b><div className="row">When scores drop in <input className="input" style={{ width: 70, borderColor: v2 && ruleErr(drop) ? 'var(--t-bad)' : undefined }} type="number" min={2} max={6} aria-label="Exams in a row" aria-invalid={v2 && !!ruleErr(drop)} value={drop} onChange={(e) => setDrop(Number(e.target.value))} /> exams in a row</div>{v2 && ruleErr(drop) && <p className="field-err" style={{ marginTop: 6 }}><AlertTriangle size={14} /> {ruleErr(drop)}</p>}</div>
+            <div><b style={{ fontWeight: 600 }}>Same mistake</b><div className="row">When a pupil makes the same mistake <input className="input" style={{ width: 70, borderColor: v2 && ruleErr(times) ? 'var(--t-bad)' : undefined }} type="number" min={2} max={6} aria-label="Times" aria-invalid={v2 && !!ruleErr(times)} value={times} onChange={(e) => setTimes(Number(e.target.value))} /> times</div>{v2 && ruleErr(times) && <p className="field-err" style={{ marginTop: 6 }}><AlertTriangle size={14} /> {ruleErr(times)}</p>}</div>
             <div className="row sb"><div><b style={{ fontWeight: 600 }}>Tell the counsellor</b><br /><span className="sub small">Send decline alerts to Ms. Dina automatically</span></div><button className="switch" role="switch" aria-checked={auto} aria-label="Tell the counsellor" onClick={() => setAuto(!auto)}><i /></button></div>
-            <div className="row" style={{ justifyContent: 'flex-end' }}><button className="tbtn" onClick={() => setRules(false)}>Cancel</button><button className="tbtn pri" onClick={() => { setRules(false); toast('Alert rules saved') }}>Save rules</button></div>
+            <div className="row" style={{ justifyContent: 'flex-end' }}><button className="tbtn" onClick={() => setRules(false)}>Cancel</button><button className="tbtn pri" disabled={rulesBad} onClick={() => { setRules(false); toast('Alert rules saved') }}>Save rules</button></div>
           </div>
         </Modal>
       )}
@@ -481,7 +487,8 @@ export function Alerts() {
 
 export function YoussefAlert() {
   const nav = useNavigate()
-  const { demo, set } = useApp()
+  const { demo, set, toast } = useApp()
+  const v2 = useV2()
   const [outcome, setOutcome] = useState<Outcome>('none')
   return (
     <Teacher>
@@ -506,7 +513,12 @@ export function YoussefAlert() {
               </ul>
               This is a pattern, not a diagnosis. Talk to Youssef before deciding.
             </AiBox>
-            <button className="tbtn ghost" style={{ alignSelf: 'flex-start' }} onClick={() => { set({ resolved: [...demo.resolved, 'youssef'] }); nav('/t/alerts') }}><Check size={18} /> Mark as resolved</button>
+            <button className="tbtn ghost" style={{ alignSelf: 'flex-start' }} onClick={() => {
+              const before = demo.resolved
+              set({ resolved: [...before, 'youssef'] })
+              nav('/t/alerts')
+              if (v2) toast('Youssef’s alert marked as resolved.', () => set({ resolved: before }))
+            }}><Check size={18} /> Mark as resolved</button>
           </div>
           <ActionPanel
             who="Youssef" parentLabel="Send a message to his parents" outcome={outcome} setOutcome={setOutcome} showFail

@@ -20,7 +20,7 @@ const PICTURES = [
 
 export default function Login() {
   const nav = useNavigate()
-  const { t, reset } = useApp()
+  const { t, reset, demo, set } = useApp()
   const [role, setRole] = useState(ROLES[0])
   const isStudent = role.id === 'student'
 
@@ -87,6 +87,11 @@ export default function Login() {
         )}
         <button className="kbtn" type="submit">{isStudent ? t("Let's go!", 'Los geht’s!') : t('Log in', 'Anmelden')}</button>
       </form>
+      <div className="row wrapr" role="group" aria-label="Prototype version" style={{ fontSize: 15, gap: 8, justifyContent: 'center' }}>
+        <span className="soft">Prototype version (for testing):</span>
+        <button type="button" className="chip" aria-pressed={demo.version === 'a'} onClick={() => set({ version: 'a' })}>A · original</button>
+        <button type="button" className="chip" aria-pressed={demo.version === 'b'} onClick={() => set({ version: 'b' })}>B · improved</button>
+      </div>
     </main>
   )
 }

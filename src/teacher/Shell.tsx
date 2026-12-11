@@ -1,8 +1,8 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { Link, NavLink, useNavigate } from 'react-router-dom'
-import { Bell, Check, ChevronDown, ChevronLeft, ChevronRight, HelpCircle, LogOut, Search, Sparkles, X } from 'lucide-react'
-import { Modal, useApp } from '../state'
+import { AlertTriangle, Bell, Check, ChevronDown, ChevronLeft, ChevronRight, FileText, HelpCircle, Keyboard, LayoutGrid, LogOut, Search, Sparkles, User, X } from 'lucide-react'
+import { Modal, useApp, useV2 } from '../state'
 
 export function Brand({ role }: { role: string }) {
   return (
@@ -31,7 +31,12 @@ const TEACHER_NOTES = [
 
 export function NotesPop({ items, footer, onClose }: { items: { title: string; sub: string; when: string; to: string }[]; footer?: { label: string; to: string }; onClose: () => void }) {
   const nav = useNavigate()
-  const [read, setRead] = useState(false)
+  const v2 = useV2()
+  const { demo, set } = useApp()
+  const [localRead, setLocalRead] = useState(false)
+  // Version B keeps "read" after the pop-up closes, so the red dot can go away (visibility of status).
+  const read = v2 ? demo.notesRead : localRead
+  const setRead = (r: boolean) => (v2 ? set({ notesRead: r }) : setLocalRead(r))
   return (
     <div className="pop">
       <div className="row sb" style={{ padding: '14px 16px' }}>
@@ -65,7 +70,7 @@ export function AccountPop({ name, email, initials }: { name: string; email: str
   )
 }
 
-export function HelpPanel({ onClose }: { onClose: () => void }) {
+function HelpPanelA({ onClose }: { onClose: () => void }) {
   const { toast } = useApp()
   const [open, setOpen] = useState('What is DOK?')
   const items = [
@@ -103,8 +108,154 @@ export function HelpPanel({ onClose }: { onClose: () => void }) {
   )
 }
 
+const HELP_TOPICS: { title: string; sub: string; body: ReactNode }[] = [
+  { title: 'How AI grading works', sub: 'The AI suggests, you confirm every grade.', body: <>The AI reads each scan, groups similar answers and suggests a grade with a confidence score. Nothing reaches pupils until you confirm or change every grade and press Publish.</> },
+  { title: 'What does “96% confident” mean?', sub: 'How sure the AI is about a suggestion.', body: <>Above 85% the AI is usually right, so you can confirm the whole group at once. Below 85% the group is marked <b>needs your judgement</b>: open it and decide yourself.</> },
+  { title: 'Checking the scanned text', sub: 'Fix words the AI could not read.', body: <>Words read with low confidence are highlighted in orange. Compare them with the photo, type the right word if needed, then press <b>Looks right</b>. Grading uses the text you confirm.</> },
+  { title: 'Changing a grade', sub: 'Override the AI with a reason.', body: <>Press <b>Change grade</b>, pick a new grade and write a reason. The reason is saved with the grade so other teachers understand it. You can undo it from <b>Your changes</b>.</> },
+  { title: 'Red flags and guardians', sub: 'When a pupil repeats a mistake.', body: <>A red flag appears when a pupil makes the same mistake several times. Assign a Guardian to add short practice to their map, or dismiss the flag with a reason. Neither changes the grade.</> },
+  { title: 'Publishing results', sub: 'What pupils and parents see.', body: <>Publish is only possible once every grade and feedback note is confirmed. The Publish step lists anything still missing, with a link to fix it. You can undo for 10 seconds after.</> },
+  { title: 'What is DOK?', sub: 'Depth of Knowledge: how deep the thinking goes.', body: <><span>DOK (Depth of Knowledge) shows how deep the thinking in a question is.</span><br /><span className="tag dok1">DOK 1</span> <b>Recall</b>: remember a fact or follow a rule.<br /><span className="tag dok2">DOK 2</span> <b>Skills</b>: use a concept, compare, explain one step.<br /><span className="tag dok3">DOK 3</span> <b>Strategic thinking</b>: reason over several steps and justify.</> },
+  { title: 'Keyboard shortcuts', sub: 'Work faster while grading.', body: <>Press <kbd>?</kbd> on any grading step to see all shortcuts. <kbd>Ctrl</kbd> + <kbd>K</kbd> jumps to search.</> },
+]
+
+// Version B: every topic opens, search filters as you type, and the panel can open on the topic for the current step.
+function HelpPanelB({ onClose, topic }: { onClose: () => void; topic?: string }) {
+  const { toast } = useApp()
+  const [open, setOpen] = useState(topic ?? HELP_TOPICS[0].title)
+  const [q, setQ] = useState('')
+  const words = q.toLowerCase().trim()
+  const list = HELP_TOPICS.filter((h) => !words || `${h.title} ${h.sub}`.toLowerCase().includes(words))
+  return (
+    <aside className="side" aria-label="Help">
+      <div className="row sb"><h2 className="t2">Help</h2><button aria-label="Close" onClick={onClose}><X size={20} /></button></div>
+      <label className="row input" style={{ gap: 8 }}><Search size={16} /><input style={{ border: 0, outline: 0, width: '100%' }} placeholder="Search help, e.g. confidence" aria-label="Search help" value={q} onChange={(e) => setQ(e.target.value)} /></label>
+      <b className="sub small">{words ? `${list.length} topic${list.length === 1 ? '' : 's'} found` : 'Topics'}</b>
+      {list.map((h) => (
+        <div key={h.title} className="col" style={{ borderTop: '1px solid var(--t-line)', paddingTop: 10, gap: 6 }}>
+          <button className="row sb" style={{ textAlign: 'left', alignItems: 'flex-start' }} aria-expanded={open === h.title} onClick={() => setOpen(open === h.title ? '' : h.title)}>
+            <span><b>{h.title}</b><br /><span className="sub small">{h.sub}</span></span>
+            <ChevronDown size={18} style={{ flex: 'none', transform: open === h.title ? 'rotate(180deg)' : undefined }} />
+          </button>
+          {open === h.title && <div className="small" style={{ background: 'var(--t-bg)', borderRadius: 10, padding: 12, lineHeight: 1.6 }}>{h.body}</div>}
+        </div>
+      ))}
+      {list.length === 0 && <p className="sub small">No topics match “{q}”. Try “grade”, “scan” or “publish”, or contact support below.</p>}
+      <div className="tc col" style={{ marginTop: 'auto' }}>
+        <b>Still stuck?</b>
+        <span className="sub small">Our team usually answers within a school day.</span>
+        <button className="tbtn" onClick={() => { onClose(); toast('Message sent to support. We reply within a school day.') }}>Contact support</button>
+      </div>
+    </aside>
+  )
+}
+
+export function HelpPanel({ onClose, topic }: { onClose: () => void; topic?: string }) {
+  return useV2() ? <HelpPanelB onClose={onClose} topic={topic} /> : <HelpPanelA onClose={onClose} />
+}
+
+type Hit = { label: string; sub: string; to: string; kind: 'Pupil' | 'Exam' | 'Page' }
+const SEARCH_INDEX: Hit[] = [
+  { label: 'Lina A.', sub: 'Class 4B · same mistake 3 times', to: '/t/classes/lina', kind: 'Pupil' },
+  { label: 'Youssef T.', sub: 'Class 4B · grades dropping', to: '/t/alerts/youssef', kind: 'Pupil' },
+  ...['Adam K.', 'Mariam S.', 'Omar H.', 'Nour E.', 'Karim B.', 'Hana M.', 'Ziad F.'].map((n) => ({ label: n, sub: 'Class 4B', to: '/t/classes', kind: 'Pupil' as const })),
+  { label: 'Fractions quiz', sub: 'Maths · grading in progress', to: '/t/grade/scans', kind: 'Exam' },
+  { label: 'Measuring length', sub: 'Maths · draft', to: '/t/new/choose', kind: 'Exam' },
+  { label: 'Plants and seeds', sub: 'Science · published', to: '/t/insights', kind: 'Exam' },
+  { label: 'Times tables check', sub: 'Maths · published', to: '/t/insights', kind: 'Exam' },
+  { label: 'Shapes and angles', sub: 'Maths · published', to: '/t/insights', kind: 'Exam' },
+  { label: 'Water cycle', sub: 'Science · published', to: '/t/insights', kind: 'Exam' },
+  { label: 'Alerts', sub: 'Pupils who may need help', to: '/t/alerts', kind: 'Page' },
+  { label: 'Insights', sub: 'Class results and guardians', to: '/t/insights', kind: 'Page' },
+  { label: 'New exam', sub: 'Create an exam', to: '/t/new/choose', kind: 'Page' },
+  { label: 'Classes', sub: 'Pupil roster', to: '/t/classes', kind: 'Page' },
+]
+const KIND_ICON = { Pupil: User, Exam: FileText, Page: LayoutGrid }
+
+// Version B: search shows matching pupils, exams and pages while you type (recognition rather than recall).
+// Ctrl+K or / focuses it from anywhere (flexibility and efficiency).
+export function SearchBox() {
+  const nav = useNavigate()
+  const [q, setQ] = useState('')
+  const [open, setOpen] = useState(false)
+  const [at, setAt] = useState(0)
+  const input = useRef<HTMLInputElement>(null)
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const typing = e.target instanceof HTMLElement && e.target.closest('input, textarea, select, [contenteditable]')
+      if ((e.key === 'k' && (e.ctrlKey || e.metaKey)) || (e.key === '/' && !typing)) {
+        e.preventDefault()
+        input.current?.focus()
+        setOpen(true)
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
+  const words = q.toLowerCase().trim()
+  const hits = words ? SEARCH_INDEX.filter((h) => `${h.label} ${h.sub} ${h.kind}`.toLowerCase().includes(words)).slice(0, 7) : []
+  const go = (h: Hit) => { setOpen(false); setQ(''); nav(h.to) }
+  return (
+    <div style={{ position: 'relative' }}>
+      <label className="search" style={{ width: 250 }}>
+        <Search size={16} />
+        <input
+          ref={input} role="combobox" aria-expanded={open && !!words} aria-controls="search-hits" aria-autocomplete="list"
+          placeholder="Search pupils, exams…" aria-label="Search pupils, exams and pages" value={q}
+          onChange={(e) => { setQ(e.target.value); setAt(0); setOpen(true) }}
+          onFocus={() => setOpen(true)}
+          onBlur={() => window.setTimeout(() => setOpen(false), 150)}
+          onKeyDown={(e) => {
+            if (e.key === 'ArrowDown') { e.preventDefault(); setAt(Math.min(at + 1, hits.length - 1)) }
+            if (e.key === 'ArrowUp') { e.preventDefault(); setAt(Math.max(at - 1, 0)) }
+            if (e.key === 'Enter' && hits[at]) go(hits[at])
+            if (e.key === 'Escape') { setOpen(false); input.current?.blur() }
+          }}
+        />
+        <kbd className="kbd-hint">Ctrl K</kbd>
+      </label>
+      {open && words && (
+        <div className="pop" id="search-hits" role="listbox" style={{ left: 0, right: 'auto', top: 44, width: 340 }}>
+          <div className="sub small" style={{ padding: '10px 16px' }}>{hits.length ? `${hits.length} result${hits.length === 1 ? '' : 's'} · ↑ ↓ to move, Enter to open` : `No results for “${q}”. Try a pupil name such as Lina, or an exam such as Fractions.`}</div>
+          {hits.map((h, i) => {
+            const I = KIND_ICON[h.kind]
+            return (
+              <button key={h.label + h.kind} role="option" aria-selected={i === at} className="pop-item row" style={{ gap: 12, background: i === at ? 'var(--t-blue-tint)' : undefined }} onMouseDown={(e) => e.preventDefault()} onClick={() => go(h)} onMouseEnter={() => setAt(i)}>
+                <span className="av" style={{ width: 30, height: 30, borderRadius: 8 }}><I size={16} /></span>
+                <span style={{ flex: 1 }}><b style={{ fontWeight: 600 }}>{h.label}</b><br /><span className="sub small">{h.sub}</span></span>
+                <span className="tag small">{h.kind}</span>
+              </button>
+            )
+          })}
+        </div>
+      )}
+    </div>
+  )
+}
+
+export function ShortcutsModal({ onClose, extra = [] }: { onClose: () => void; extra?: [string, string][] }) {
+  const rows: [string, string][] = [
+    ['Alt + →', 'Next step (same as the blue button)'],
+    ['Alt + ←', 'Previous step'],
+    ...extra,
+    ['?', 'Show this list'],
+    ['Esc', 'Close a pop-up'],
+  ]
+  return (
+    <Modal label="Keyboard shortcuts" width={460} onClose={onClose}>
+      <div className="col" style={{ gap: 12 }}>
+        <div className="row sb"><h2 className="t2 row" style={{ fontSize: 20 }}><Keyboard size={20} /> Keyboard shortcuts</h2><button aria-label="Close" onClick={onClose}><X size={20} /></button></div>
+        {rows.map(([k, d]) => (
+          <div key={k} className="row sb" style={{ borderTop: '1px solid var(--t-line)', paddingTop: 10 }}><span>{d}</span><kbd className="kbd">{k}</kbd></div>
+        ))}
+      </div>
+    </Modal>
+  )
+}
+
 export function Teacher({ children }: { children: ReactNode }) {
   const { t, demo } = useApp()
+  const v2 = useV2()
   const [pop, setPop] = useState<'none' | 'notes' | 'account' | 'help'>('none')
   const links = [
     { to: '/t', en: 'Home', de: 'Start', end: true },
@@ -128,9 +279,9 @@ export function Teacher({ children }: { children: ReactNode }) {
           ))}
         </nav>
         <div className="nav-right">
-          <label className="search"><Search size={16} /><input placeholder={t('Search', 'Suchen')} aria-label="Search" /></label>
+          {v2 ? <SearchBox /> : <label className="search"><Search size={16} /><input placeholder={t('Search', 'Suchen')} aria-label="Search" /></label>}
           <LangSeg />
-          <button className="ico" aria-label="Notifications" aria-expanded={pop === 'notes'} onClick={() => toggle('notes')}><Bell size={22} /><span className="red" /></button>
+          <button className="ico" aria-label={v2 && demo.notesRead ? 'Notifications, all read' : 'Notifications, 4 unread'} aria-expanded={pop === 'notes'} onClick={() => toggle('notes')}><Bell size={22} />{!(v2 && demo.notesRead) && <span className="red" />}</button>
           <button className="ico" aria-label="Help" onClick={() => toggle('help')}><HelpCircle size={22} /></button>
           <button className="row" aria-label="Account" aria-expanded={pop === 'account'} onClick={() => toggle('account')}>
             <span className="av blue">MS</span>
@@ -162,22 +313,36 @@ export function Confirm({ title, body, cta, onCancel, onOk, danger }: { title: s
   )
 }
 
-export function Wizard({ title, steps, at, saved, onExit, children }: { title: string; steps: string[]; at: number; saved: string; onExit: () => void; children: ReactNode }) {
+export function Wizard({ title, steps, at, saved, onExit, children, complete, onStep, help }: {
+  title: string; steps: string[]; at: number; saved: string; onExit: () => void; children: ReactNode
+  // Version B only: real completion per step, clickable steps, and a help/shortcuts entry point.
+  complete?: boolean[]; onStep?: (i: number) => void; help?: ReactNode
+}) {
+  const v2 = useV2() && !!complete
   return (
     <div className="tw">
       <header className="wiz">
         <button className="row sub" onClick={onExit} style={{ gap: 8, fontWeight: 500 }}><X size={20} /> Exit</button>
         <b style={{ fontSize: 16 }}>{title}</b>
         <ol className="wiz-steps" style={{ listStyle: 'none', padding: 0 }}>
-          {steps.map((s, i) => (
-            <li key={s} className="row" style={{ gap: 10 }}>
-              {i > 0 && <span className={`wiz-line ${i <= at ? 'done' : ''}`} />}
-              <span className={`wiz-step ${i === at ? 'now' : i < at ? 'done' : ''}`} aria-current={i === at ? 'step' : undefined}>
-                <span className="n">{i < at ? <Check size={14} /> : i + 1}</span> {s}
-              </span>
-            </li>
-          ))}
+          {steps.map((s, i) => {
+            const done = v2 ? complete![i] : i < at
+            const todo = v2 && i < at && !complete![i]
+            const cls = `wiz-step ${i === at ? 'now' : done ? 'done' : ''} ${todo ? 'todo' : ''}`
+            const inner = <><span className="n">{done && i !== at ? <Check size={14} /> : todo ? <AlertTriangle size={13} /> : i + 1}</span> {s}</>
+            return (
+              <li key={s} className="row" style={{ gap: 10 }}>
+                {i > 0 && <span className={`wiz-line ${i <= at ? 'done' : ''}`} />}
+                {v2 && onStep && i !== at ? (
+                  <button className={`${cls} wiz-btn`} title={todo ? `${s}: not finished yet` : `Go to ${s}`} aria-label={`Step ${i + 1}, ${s}${done ? ', done' : todo ? ', not finished' : ''}`} onClick={() => onStep(i)}>{inner}</button>
+                ) : (
+                  <span className={cls} aria-current={i === at ? 'step' : undefined}>{inner}</span>
+                )}
+              </li>
+            )
+          })}
         </ol>
+        {help}
         <span className="sub small">{saved}</span>
       </header>
       {children}
@@ -185,12 +350,12 @@ export function Wizard({ title, steps, at, saved, onExit, children }: { title: s
   )
 }
 
-export function Foot({ back, msg, next, nextDisabled, onNext, icon }: { back?: () => void; msg: string; next: string; nextDisabled?: boolean; onNext: () => void; icon?: ReactNode }) {
+export function Foot({ back, msg, next, nextDisabled, onNext, icon }: { back?: () => void; msg: ReactNode; next: string; nextDisabled?: boolean; onNext: () => void; icon?: ReactNode }) {
   return (
     <div className="foot">
-      {back && <button className="tbtn ghost" onClick={back}><ChevronLeft size={18} /> Back</button>}
+      {back && <button className="tbtn ghost" data-k="back" onClick={back}><ChevronLeft size={18} /> Back</button>}
       <span className="msg" aria-live="polite">{msg}</span>
-      <button className="tbtn pri" disabled={nextDisabled} onClick={onNext}>{icon} {next} {!icon && <ChevronRight size={18} />}</button>
+      <button className="tbtn pri" data-k="next" disabled={nextDisabled} onClick={onNext}>{icon} {next} {!icon && <ChevronRight size={18} />}</button>
     </div>
   )
 }

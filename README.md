@@ -16,7 +16,9 @@ PrimaryPath addresses this in three ways:
 
 ## Build Status
 
-The app builds, and all 12 browser tests pass. It is a prototype, and all AI output is simulated with hard-coded data.
+The app builds, and all 19 browser tests pass. It is a prototype, and all AI output is simulated with hard-coded data.
+
+**Versions A and B:** the app has two versions for usability testing. A is the original prototype, and B adds fixes for problems found with Nielsen's heuristics. Pick one on the login page, or add `?v=a` or `?v=b` to the link (for example `http://localhost:5173/?v=b#/`). The changes and the test plan are in [docs/heuristic-ab-test.md](docs/heuristic-ab-test.md). The known issues below describe version A. Version B fixes the publish checks, the teacher search, the missing undo for "Mark as resolved", and the student exam cards that did nothing.
 
 Known issues:
 

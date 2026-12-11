@@ -1,28 +1,87 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { ArrowLeft, Check, ChevronRight, Eye, Flag, Info, Minus, Pencil, Plus, RefreshCw, RotateCw, Search, Send, Shield, Sparkles, Star, Trash2, Undo2, Users, Volume2, X, MessageSquare, MessageCircle } from 'lucide-react'
+import { AlertTriangle, ArrowLeft, Check, ChevronRight, CircleDashed, CircleDot, CircleHelp, Eye, Flag, Info, Keyboard, ListChecks, Minus, Pencil, Plus, RefreshCw, RotateCw, Search, Send, Shield, Sparkles, Star, Trash2, Undo2, Users, Volume2, X, MessageSquare, MessageCircle } from 'lucide-react'
 import { Art } from '../art'
-import { Modal, speak, useApp } from '../state'
-import { AiBox, Confirm, Foot, Wizard } from './Shell'
+import { Modal, speak, useApp, useV2 } from '../state'
+import { AiBox, Confirm, Foot, HelpPanel, ShortcutsModal, Wizard } from './Shell'
 
 const STEPS = ['Check scans', 'Confirm grades', 'Gaps and red flags', 'Feedback', 'Publish']
 const ORDER = ['scans', 'grades', 'gaps', 'feedback', 'publish']
 
-function useGradingShell() {
+const HELP_FOR = ['Checking the scanned text', 'What does “96% confident” mean?', 'Red flags and guardians', 'How AI grading works', 'Publishing results']
+const GRADES_KEYS: [string, string][] = [['1 – 9', 'Jump to question Q1 to Q9'], ['A', 'Confirm all high-confidence answers on this question']]
+
+// Answers per question group in Q4. Q1 to Q3 are already confirmed, 26 answers each.
+const Q4_GROUPS: Record<string, number> = { common: 15, top: 7, noexp: 3, method: 1 }
+const LATER = ['Q5', 'Q6', 'Q7', 'Q8', 'Q9']
+
+// Version B: real grading progress, computed from what the teacher has actually confirmed.
+function useStatus() {
+  const { demo } = useApp()
+  const c = demo.confirmed
+  const q4Count = Object.entries(Q4_GROUPS).reduce((n, [k, v]) => n + (c.includes(k) ? v : 0), 0)
+  const q4done = Object.keys(Q4_GROUPS).every((k) => c.includes(k))
+  const count = 78 + q4Count + LATER.filter((q) => c.includes(q)).length * 26
+  const qDone = (q: string) => !!QUESTIONS[q].done || (q === 'Q4' ? q4done : c.includes(q))
+  const left = Object.keys(QUESTIONS).filter((q) => !qDone(q))
+  const keptCount = demo.keptAll ? 26 : 21 + (demo.kept ? 1 : 0)
+  return {
+    count, total: 234, allDone: left.length === 0, left, qDone, q4Count, q4done, keptCount,
+    feedbackDone: keptCount === 26,
+    complete: [demo.scansChecked, left.length === 0, demo.flag !== 'open', keptCount === 26, false],
+  }
+}
+
+function useGradingShell(at: number) {
   const nav = useNavigate()
+  const v2 = useV2()
+  const status = useStatus()
   const [leaving, setLeaving] = useState(false)
-  const leaveModal = leaving && (
-    <Confirm title="Leave grading for now?" body="Your progress is saved. You can carry on from Home whenever you are ready." cta="Leave" onCancel={() => setLeaving(false)} onOk={() => nav('/t')} />
+  const [panel, setPanel] = useState<'none' | 'help' | 'keys'>('none')
+  // Version B: Alt+arrows press the footer buttons, so the same checks apply as with the mouse; ? lists the shortcuts.
+  useEffect(() => {
+    if (!v2) return
+    const onKey = (e: KeyboardEvent) => {
+      const typing = e.target instanceof HTMLElement && e.target.closest('input, textarea, select')
+      if (document.querySelector('[role="dialog"]')) return
+      if (e.altKey && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) {
+        e.preventDefault()
+        document.querySelector<HTMLButtonElement>(`.foot [data-k="${e.key === 'ArrowRight' ? 'next' : 'back'}"]`)?.click()
+      } else if (e.key === '?' && !typing) {
+        setPanel('keys')
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [v2])
+  const leaveModal = (
+    <>
+      {leaving && <Confirm title="Leave grading for now?" body="Your progress is saved. You can carry on from Home whenever you are ready." cta="Leave" onCancel={() => setLeaving(false)} onOk={() => nav('/t')} />}
+      {panel === 'help' && <HelpPanel topic={HELP_FOR[at]} onClose={() => setPanel('none')} />}
+      {panel === 'keys' && <ShortcutsModal extra={at === 1 ? GRADES_KEYS : []} onClose={() => setPanel('none')} />}
+    </>
   )
-  return { onExit: () => setLeaving(true), leaveModal }
+  const extras = v2
+    ? {
+        complete: status.complete,
+        onStep: (i: number) => nav(`/t/grade/${ORDER[i]}`),
+        help: (
+          <span className="row" style={{ gap: 6 }}>
+            <button className="tbtn ghost" style={{ padding: '6px 10px' }} onClick={() => setPanel('keys')} title="Keyboard shortcuts (?)"><Keyboard size={18} /><span className="account-name">Shortcuts</span></button>
+            <button className="tbtn ghost" style={{ padding: '6px 10px' }} onClick={() => setPanel('help')}><CircleHelp size={18} /> Help</button>
+          </span>
+        ),
+      }
+    : {}
+  return { onExit: () => setLeaving(true), leaveModal, extras }
 }
 
 export default function Grading() {
   const { step = 'scans' } = useParams()
-  const { onExit, leaveModal } = useGradingShell()
   const at = Math.max(ORDER.indexOf(step), 0)
+  const { onExit, leaveModal, extras } = useGradingShell(at)
   return (
-    <Wizard title="Grading: Fractions quiz" steps={STEPS} at={at} saved="Saved" onExit={onExit}>
+    <Wizard title="Grading: Fractions quiz" steps={STEPS} at={at} saved="Saved" onExit={onExit} {...extras}>
       {step === 'scans' && <Scans />}
       {step === 'grades' && <Grades />}
       {step === 'gaps' && <Gaps />}
@@ -146,8 +205,10 @@ const QUESTIONS: Record<string, { title: string; meta: string; done?: boolean }>
 function Grades() {
   const nav = useNavigate()
   const { demo, set, toast } = useApp()
+  const v2 = useV2()
+  const st = useStatus()
   const [q, setQ] = useState('Q4')
-  const [modal, setModal] = useState<'none' | 'change' | 'photo' | 'method'>('none')
+  const [modal, setModal] = useState<'none' | 'change' | 'photo' | 'method' | 'unfinished'>('none')
   const [grade, setGrade] = useState(0)
   const [reason, setReason] = useState('')
   const [methodGrade, setMethodGrade] = useState(2)
@@ -160,21 +221,72 @@ function Grades() {
   const count = 61 + (confirmed.includes('top') ? 7 : 0) + (confirmed.includes('noexp') ? 3 : 0) + (confirmed.includes('method') ? 1 : 0)
   const q4done = ['top', 'noexp', 'method'].every((x) => confirmed.includes(x))
   const undoChange = (i: number) => set({ changes: demo.changes.filter((_, j) => j !== i) })
+  // Version B: bulk-confirm everything the AI is at least 85% sure about on this question.
+  const highConf = q === 'Q4' ? ['top', 'noexp'].filter((x) => !confirmed.includes(x)) : LATER.includes(q) && !confirmed.includes(q) ? [q] : []
+  const confirmHigh = () => {
+    if (highConf.length === 0) return
+    const n = q === 'Q4' ? highConf.reduce((a, x) => a + Q4_GROUPS[x], 0) : 26
+    set({ confirmed: [...confirmed, ...highConf] })
+    toast(`${n} answers confirmed for ${q}`, () => set({ confirmed }))
+  }
+  useEffect(() => {
+    if (!v2) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.altKey || e.ctrlKey || e.metaKey || document.querySelector('[role="dialog"]')) return
+      if (e.target instanceof HTMLElement && e.target.closest('input, textarea, select')) return
+      if (/^[1-9]$/.test(e.key)) setQ(`Q${e.key}`)
+      if (e.key === 'a' || e.key === 'A') confirmHigh()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  })
+  // A question counts as in progress once some of its answers are confirmed or changed.
+  const qState = (k: string) => (st.qDone(k) ? 'done' : (k === 'Q4' && st.q4Count > 0) || demo.changes.some((c) => c.who.includes(k)) ? 'part' : 'todo')
+  const qLabel = { done: 'all confirmed', part: 'in progress', todo: 'not started' }
+  const mins = Math.ceil(((st.total - st.count) / 26) * 1.5)
   return (
     <main className="wrap">
-      <div className="row wrapr" role="tablist" aria-label="Questions">
-        {Object.keys(QUESTIONS).map((k) => {
-          const done = QUESTIONS[k].done || (k === 'Q4' && q4done)
-          return <button key={k} role="tab" aria-selected={q === k} className={`qtab ${q === k ? 'on' : done ? 'done' : ''}`} title={QUESTIONS[k].meta} onClick={() => setQ(k)}>{k}</button>
-        })}
-      </div>
+      {v2 ? (
+        <div className="col" style={{ gap: 8 }}>
+          <div className="row wrapr" role="tablist" aria-label="Questions" style={{ gap: 8 }}>
+            {Object.keys(QUESTIONS).map((k) => {
+              const s = qState(k)
+              return (
+                <button key={k} role="tab" aria-selected={q === k} aria-label={`${k}, ${qLabel[s]}`} className={`qtab v2 ${q === k ? 'on' : ''} ${s === 'todo' ? '' : s}`} title={`${k}: ${QUESTIONS[k].title} (${qLabel[s]})`} onClick={() => setQ(k)}>
+                  {s === 'done' ? <Check size={14} /> : s === 'part' ? <CircleDot size={13} /> : <CircleDashed size={13} />} {k}
+                </button>
+              )
+            })}
+          </div>
+          <span className="sub small row wrapr" style={{ gap: 14 }}>
+            <span><b style={{ color: 'var(--t-ink)' }}>{9 - st.left.length} of 9</b> questions confirmed</span>
+            <span className="row" style={{ gap: 4 }}><Check size={13} /> confirmed</span>
+            <span className="row" style={{ gap: 4 }}><CircleDot size={12} /> in progress</span>
+            <span className="row" style={{ gap: 4 }}><CircleDashed size={12} /> not started</span>
+            <span>Press <kbd>1</kbd>–<kbd>9</kbd> to switch</span>
+          </span>
+        </div>
+      ) : (
+        <div className="row wrapr" role="tablist" aria-label="Questions">
+          {Object.keys(QUESTIONS).map((k) => {
+            const done = QUESTIONS[k].done || (k === 'Q4' && q4done)
+            return <button key={k} role="tab" aria-selected={q === k} className={`qtab ${q === k ? 'on' : done ? 'done' : ''}`} title={QUESTIONS[k].meta} onClick={() => setQ(k)}>{k}</button>
+          })}
+        </div>
+      )}
       <div>
         <h1 className="t1" style={{ fontSize: 24 }}>{q} &nbsp;{QUESTIONS[q].title}</h1>
-        <p className="sub" style={{ marginTop: 6 }}>{QUESTIONS[q].meta}</p>
+        <p className="sub" style={{ marginTop: 6 }}>{v2 && LATER.includes(q) ? (confirmed.includes(q) ? 'All 26 answers confirmed.' : demo.changes.some((c) => c.who.includes(q)) ? 'In progress: you changed 1 grade. 26 answers to confirm.' : 'Not started, 26 answers to confirm.') : QUESTIONS[q].meta}</p>
       </div>
       <div className="g-side">
         {q === 'Q4' ? (
           <div className="col" style={{ gap: 16 }}>
+            {v2 && highConf.length > 0 && (
+              <div className="row sb wrapr" style={{ background: 'var(--t-blue-tint)', borderRadius: 12, padding: '12px 16px' }}>
+                <span className="row small" style={{ gap: 8 }}><ListChecks size={18} color="var(--t-blue)" /> {highConf.length} group{highConf.length === 1 ? ' is' : 's are'} 85% confident or more. You can confirm {highConf.length === 1 ? 'it' : 'them'} in one go.</span>
+                <button className="tbtn" onClick={confirmHigh} title="Shortcut: A">Confirm {highConf.reduce((a, x) => a + Q4_GROUPS[x], 0)} high-confidence answers <kbd>A</kbd></button>
+              </div>
+            )}
             <div className="group" style={{ '--c': 'var(--t-ok)' } as React.CSSProperties}>
               <div className="row sb wrapr"><div><b style={{ fontWeight: 600 }}>Correct, used a common denominator</b><br /><span className="sub small">15 papers &nbsp; AI grade 3 / 3, 96% confident</span></div><span className="tag ok"><Check size={14} /> Confirmed</span></div>
             </div>
@@ -210,6 +322,29 @@ function Grades() {
               </div>
             </div>
           </div>
+        ) : v2 && LATER.includes(q) ? (
+          <section className="tc col">
+            {confirmed.includes(q) ? (
+              <>
+                <span className="banner"><Check size={18} /> All 26 answers for {q} confirmed</span>
+                <button className="tlink" style={{ alignSelf: 'flex-start' }} onClick={() => set({ confirmed: confirmed.filter((x) => x !== q) })}><Undo2 size={16} /> Undo</button>
+              </>
+            ) : (
+              <>
+                <b style={{ fontWeight: 600 }}>The AI grouped the 26 answers into 3 groups</b>
+                {[['Correct', 17, 97, 'var(--t-ok)'], ['Partly correct', 6, 91, 'var(--t-warn)'], ['Not correct', 3, 94, 'var(--t-bad)']].map(([l, n, c, col]) => (
+                  <div key={l as string} className="group" style={{ '--c': col, padding: '12px 18px' } as React.CSSProperties}>
+                    <span><b style={{ fontWeight: 600 }}>{l}</b><br /><span className="sub small">{n} papers &nbsp; {c}% confident</span></span>
+                  </div>
+                ))}
+                <AiBox title="All groups are 85% confident or more">You can confirm the whole question at once. Open Q4 to see how a group is checked answer by answer.</AiBox>
+                <div className="row wrapr">
+                  <button className="tbtn pri" onClick={confirmHigh} title="Shortcut: A"><Check size={18} /> Confirm all 26 answers <kbd style={{ color: 'inherit', background: 'transparent', borderColor: 'rgb(255 255 255 / .6)' }}>A</kbd></button>
+                  <button className="tbtn" onClick={() => setQ('Q4')}>See Q4 in detail</button>
+                </div>
+              </>
+            )}
+          </section>
         ) : (
           <section className="tc col">
             <p className="sub">{QUESTIONS[q].done ? 'You confirmed every answer for this question.' : 'The AI grouped these answers the same way as Q4. The demo walks through Q4 in full.'}</p>
@@ -232,13 +367,24 @@ function Grades() {
           </section>
           <section className="tc col">
             <h2 className="t2">Progress</h2>
-            <span className="sub small">{count} of 234 answers confirmed</span>
-            <div className="prog"><i style={{ width: `${(count / 234) * 100}%`, background: 'var(--t-ok)' }} /></div>
-            <span className="sub small">About 12 minutes left</span>
+            <span className="sub small">{v2 ? st.count : count} of 234 answers confirmed</span>
+            <div className="prog"><i style={{ width: `${((v2 ? st.count : count) / 234) * 100}%`, background: 'var(--t-ok)' }} /></div>
+            <span className="sub small">{v2 ? (st.allDone ? 'Every answer is confirmed.' : `About ${mins} minute${mins === 1 ? '' : 's'} left`) : 'About 12 minutes left'}</span>
           </section>
         </aside>
       </div>
-      <Foot back={() => nav('/t/grade/scans')} msg="Q1 to Q3 confirmed, plus one change in Q5. 6 questions to go." next="Next: Gaps and red flags" onNext={() => nav('/t/grade/gaps')} />
+      {v2 ? (
+        <Foot back={() => nav('/t/grade/scans')} msg={st.allDone ? 'All 9 questions confirmed. Next, look at gaps and red flags.' : `${9 - st.left.length} of 9 questions confirmed. Still to do: ${st.left.join(', ')}.`} next="Next: Gaps and red flags" onNext={() => (st.allDone ? nav('/t/grade/gaps') : setModal('unfinished'))} />
+      ) : (
+        <Foot back={() => nav('/t/grade/scans')} msg="Q1 to Q3 confirmed, plus one change in Q5. 6 questions to go." next="Next: Gaps and red flags" onNext={() => nav('/t/grade/gaps')} />
+      )}
+      {modal === 'unfinished' && (
+        <Confirm
+          title="Some grades are not confirmed yet"
+          body={`${st.left.join(', ')} still ${st.left.length === 1 ? 'needs' : 'need'} confirming (${st.total - st.count} answers). You can look at gaps now, but you can only publish once every grade is confirmed.`}
+          cta="Continue anyway" onCancel={() => setModal('none')} onOk={() => nav('/t/grade/gaps')}
+        />
+      )}
       {modal === 'change' && (
         <Modal label="Change grade" width={520} onClose={() => setModal('none')}>
           <div className="col" style={{ gap: 14 }}>
@@ -247,6 +393,9 @@ function Grades() {
             <div><span className="fl">New grade (out of 3)</span><div className="seg">{[0, 1, 2, 3].map((g) => <button key={g} aria-pressed={grade === g} style={{ padding: '8px 22px' }} onClick={() => setGrade(g)}>{g}</button>)}</div><p className="sub small" style={{ marginTop: 6 }}>AI grade was 0</p></div>
             <label><span className="fl row sb">Reason <span className="tag warn">Required</span></span><textarea className="ta" style={{ minHeight: 90 }} placeholder="Why are you changing it?" value={reason} onChange={(e) => setReason(e.target.value)} /></label>
             <p className="sub small">Add a reason so other teachers understand the change.</p>
+            {v2 && (grade === 0 || !reason.trim()) && (
+              <p className="field-err" role="status" style={{ color: 'var(--t-warn)' }}><Info size={15} /> {grade === 0 ? 'To save, pick a grade different from the AI’s 0.' : 'To save, write a reason for the change.'}</p>
+            )}
             <div className="row" style={{ justifyContent: 'flex-end' }}>
               <button className="tbtn" onClick={() => setModal('none')}>Cancel</button>
               <button className="tbtn pri" disabled={!reason.trim() || grade === 0} onClick={() => { set({ changes: [...demo.changes, { who: 'Q4 group, 7 papers', ai: 0, you: grade, reason: reason.trim() }] }); setTopGrade(grade); setModal('none'); toast('Grade changed. Your reason is saved with it.') }}>Save change</button>
@@ -391,6 +540,7 @@ const FB_PUPILS = [['LA', 'Lina A.', false], ['OH', 'Omar H.', false], ['KB', 'K
 function Feedback() {
   const nav = useNavigate()
   const { demo, set, toast } = useApp()
+  const v2 = useV2()
   const [tone, setTone] = useState<keyof typeof DRAFTS>('Encouraging')
   const [lang, setLang] = useState<'EN' | 'DE'>('EN')
   const [text, setText] = useState(DRAFTS.Encouraging.EN)
@@ -401,14 +551,21 @@ function Feedback() {
     setLang(l)
     setText(DRAFTS[t][l])
   }
-  const keptCount = 21 + (demo.kept ? 1 : 0)
+  const keptCount = v2 && demo.keptAll ? 26 : 21 + (demo.kept ? 1 : 0)
+  const keepAll = () => {
+    const before = { kept: demo.kept, keptAll: demo.keptAll }
+    set({ kept: true, keptAll: true })
+    toast(`${26 - keptCount} more drafts kept. All 26 are ready.`, () => set(before))
+  }
   return (
     <main className="wrap">
       <div className="g-3col" style={{ display: 'grid', gridTemplateColumns: '272px minmax(0,1fr) 288px', gap: 24, alignItems: 'start' }}>
         <section className="tc" style={{ padding: 8 }}>
-          <div style={{ padding: 12 }}><h2 className="t2">Feedback</h2><span className="sub small">{keptCount} of 26 kept</span></div>
+          <div style={{ padding: 12 }}><h2 className="t2">Feedback</h2><span className="sub small">{keptCount} of 26 kept</span>
+            {v2 && keptCount < 26 && <button className="tbtn" style={{ marginTop: 10, width: '100%' }} onClick={keepAll}><Check size={16} /> Keep all {26 - keptCount} remaining</button>}
+          </div>
           {FB_PUPILS.map(([i, n, kept]) => {
-            const isKept = kept || (n === 'Lina A.' && demo.kept)
+            const isKept = kept || (n === 'Lina A.' && demo.kept) || (v2 && demo.keptAll)
             return (
               <button key={n} className={`pupil ${pupil === n ? 'on' : ''}`} aria-pressed={pupil === n} onClick={() => setPupil(n)}>
                 <span className="av" style={pupil === n ? { background: '#fff' } : undefined}>{i}</span>
@@ -461,18 +618,29 @@ function Feedback() {
 function Publish() {
   const nav = useNavigate()
   const { demo } = useApp()
+  const v2 = useV2()
+  const st = useStatus()
   const [modal, setModal] = useState(false)
   const guardians = (demo.flag === 'assigned' ? 1 : 0) + (demo.all3 ? 3 : 0)
   const names = [...(demo.flag === 'assigned' ? ['Lina A.'] : []), ...(demo.all3 ? ['Omar H.', 'Karim B.', 'Hana M.'] : [])].join(', ')
   const rows = [
     { icon: MessageSquare, title: 'Grades for 26 pupils', sub: 'In each pupil’s “My exams”, in English and German.', on: true },
-    { icon: MessageCircle, title: '26 feedback notes', sub: 'All 26 kept by you. Read-aloud is on.', on: true },
+    { icon: MessageCircle, title: '26 feedback notes', sub: v2 && !st.feedbackDone ? `${st.keptCount} of 26 kept by you. Read-aloud is on.` : 'All 26 kept by you. Read-aloud is on.', on: true },
     { icon: Shield, title: `${guardians} Fraction Guardian${guardians === 1 ? '' : 's'}`, sub: names || 'None assigned. You can go back to step 3.', on: guardians > 0 },
     { icon: Star, title: 'Fraction Guardian sticker', sub: 'Unlocks after each pupil beats the guardian.', on: true },
     { icon: Users, title: 'Message to parents', sub: 'Short summary with the grade. Off by default.', on: false },
   ]
   const [toggles, setToggles] = useState(rows.map((r) => r.on))
   const parents = toggles[4]
+  // Version B: the checks come from the real state. Missing grades, scans or feedback block publishing.
+  const checks = [
+    { ok: demo.scansChecked, block: true, text: demo.scansChecked ? 'All 26 scans checked' : 'Scans not checked yet', todo: 'check the scans', fix: 'scans' },
+    { ok: st.allDone, block: true, text: st.allDone ? 'All 234 answers confirmed' : `${st.count} of 234 answers confirmed. Still to do: ${st.left.join(', ')}`, todo: `confirm ${st.left.join(', ')}`, fix: 'grades' },
+    { ok: st.feedbackDone, block: true, text: st.feedbackDone ? 'All 26 feedback notes kept' : `${st.keptCount} of 26 feedback notes kept`, todo: `keep ${26 - st.keptCount} more feedback notes`, fix: 'feedback' },
+    { ok: demo.flag !== 'open', block: false, text: demo.flag === 'open' ? 'Lina’s red flag is still open, so she gets no practice' : `Lina’s red flag ${demo.flag === 'assigned' ? 'handled: Guardian assigned' : 'dismissed'}`, todo: '', fix: 'gaps' },
+    { ok: true, block: false, text: 'Every change has a reason', todo: '', fix: '' },
+  ]
+  const blockers = checks.filter((c) => c.block && !c.ok)
   return (
     <main className="wrap">
       <div><h1 className="t1">Publish the Fractions quiz results?</h1><p className="sub" style={{ marginTop: 6 }}>Pupils see their grade, your feedback and any guardian you assigned. Here is what will be sent.</p></div>
@@ -494,7 +662,12 @@ function Publish() {
         <div className="col" style={{ gap: 24 }}>
           <section className="tc col">
             <h2 className="t2">Checks</h2>
-            {['All 234 answers confirmed', '2 scans fixed, 3 spelling variants accepted', 'Every change has a reason'].map((c) => (
+            {v2 ? checks.map((c) => (
+              <div key={c.fix + c.text} className="check-row">
+                <span className="av" style={{ background: c.ok ? 'var(--t-ok-tint)' : c.block ? 'var(--t-bad-tint)' : 'var(--t-warn-tint)', color: c.ok ? 'var(--t-ok)' : c.block ? 'var(--t-bad)' : 'var(--t-warn)', width: 26, height: 26 }}>{c.ok ? <Check size={15} /> : <AlertTriangle size={14} />}</span>
+                <span style={{ flex: 1 }}>{c.text}{!c.ok && <><br /><button className="tlink small" onClick={() => nav(`/t/grade/${c.fix}`)}>Fix this <ChevronRight size={14} /></button></>}</span>
+              </div>
+            )) : ['All 234 answers confirmed', '2 scans fixed, 3 spelling variants accepted', 'Every change has a reason'].map((c) => (
               <span key={c} className="row"><span className="av" style={{ background: 'var(--t-ok-tint)', color: 'var(--t-ok)', width: 26, height: 26 }}><Check size={15} /></span> {c}</span>
             ))}
           </section>
@@ -503,7 +676,11 @@ function Publish() {
           </section>
         </div>
       </div>
-      <Foot back={() => nav('/t/grade/feedback')} msg="You can undo for 10 seconds after publishing." next="Publish results" icon={<Send size={18} />} onNext={() => setModal(true)} />
+      <Foot
+        back={() => nav('/t/grade/feedback')}
+        msg={v2 && blockers.length > 0 ? <span style={{ color: 'var(--t-bad)' }}>Before you can publish: {blockers.map((b) => b.todo).join('; ')}.</span> : 'You can undo for 10 seconds after publishing.'}
+        next="Publish results" icon={<Send size={18} />} nextDisabled={v2 && blockers.length > 0} onNext={() => setModal(true)}
+      />
       {modal && <Confirm title="Publish results to 26 pupils?" body={`Pupils see their grades and feedback${parents ? ', and parents get a summary' : ''}. You can undo for 10 seconds after.`} cta="Publish results" onCancel={() => setModal(false)} onOk={() => nav('/t/published')} />}
     </main>
   )
@@ -512,7 +689,7 @@ function Publish() {
 export function GuardianPractice() {
   const nav = useNavigate()
   const { demo, set, toast } = useApp()
-  const { onExit, leaveModal } = useGradingShell()
+  const { onExit, leaveModal, extras } = useGradingShell(2)
   const [modal, setModal] = useState(false)
   const [extra, setExtra] = useState(false)
   const [kind, setKind] = useState('Puzzle')
@@ -526,7 +703,7 @@ export function GuardianPractice() {
     ...(extra ? [['Is 5/10 the same as 1/2? Show how you know.', '92%', 'DOK 2'], ['A cake is cut into 8. Sami eats 3/8, Lina eats 1/4. Who ate more?', '88%', 'DOK 3']] : []),
   ]
   return (
-    <Wizard title="Grading: Fractions quiz" steps={STEPS} at={2} saved="Saved" onExit={onExit}>
+    <Wizard title="Grading: Fractions quiz" steps={STEPS} at={2} saved="Saved" onExit={onExit} {...extras}>
       <main className="wrap">
         <button className="tlink" style={{ alignSelf: 'flex-start' }} onClick={() => nav('/t/grade/gaps')}><ArrowLeft size={18} /> Back to gaps and red flags</button>
         <div>

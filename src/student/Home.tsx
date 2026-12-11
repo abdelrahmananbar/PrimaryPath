@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Check, ChevronLeft, ChevronRight, Eye, Printer, Send, Sparkles, Star, Upload } from 'lucide-react'
 import { Art } from '../art'
-import { useApp } from '../state'
+import { Modal, useApp, useV2 } from '../state'
 import { BackBtn, Pip, Spread, Student } from './Shell'
 
 function Place({ art, name, sub, to, style, labelBg }: { art: 'dorf' | 'mountain' | 'lab' | 'woods'; name: string; sub: string; to?: string; style: React.CSSProperties; labelBg: string }) {
@@ -90,8 +90,10 @@ const EXAMS = [
 
 export function MyExams() {
   const { t } = useApp()
+  const v2 = useV2()
   const nav = useNavigate()
   const [subject, setSubject] = useState('Maths')
+  const [peek, setPeek] = useState<(typeof EXAMS)[number] | null>(null)
   const subjects: [string, string][] = [['All', 'Alle'], ['Maths', 'Mathe'], ['Science', 'Sachkunde'], ['English', 'Englisch'], ['German', 'Deutsch']]
   const list = subject === 'All' || subject === 'Maths' ? EXAMS : []
   const stages = [t('1. Sent', '1. Gesendet'), t('2. Your teacher reads it', '2. Lehrerin liest'), t('3. Grading', '3. Bewerten'), t('4. Result ready', '4. Ergebnis da')]
@@ -136,7 +138,7 @@ export function MyExams() {
                   key={e.n}
                   className="card lift col"
                   style={{ background: e.bg, position: 'relative', alignItems: 'center', opacity: e.n === 4 ? 1 : 0.98 }}
-                  onClick={() => e.n === 4 && nav('/s/result')}
+                  onClick={() => (e.n === 4 ? nav('/s/result') : v2 && setPeek(e))}
                   aria-label={`${e.title[0]}, ${e.score}%`}
                 >
                   {e.isNew && <span className="new" style={{ position: 'absolute', top: -12, right: -8 }}>{t('New!', 'Neu!')}</span>}
@@ -160,6 +162,18 @@ export function MyExams() {
           </>
         }
       />
+      {peek && (
+        // Version B: every exam card opens, so all cards behave the same way.
+        <Modal label={peek.title[0]} width={460} onClose={() => setPeek(null)}>
+          <div className="col" style={{ fontFamily: 'Andika', color: 'var(--ink)', alignItems: 'center', textAlign: 'center', gap: 12, fontSize: 18 }}>
+            <h2 className="dsp" style={{ fontSize: 30 }}>{t(peek.title[0], peek.title[1])}</h2>
+            <span className="dsp" style={{ fontSize: 56 }}>{peek.score}%</span>
+            <span className="row"><Check size={20} /> {t(`Checked by your teacher on ${peek.date}`, `Geprüft von deiner Lehrerin am ${peek.date}`)}</span>
+            <p className="soft">{peek.score >= 80 ? t('No guardians came from this exam. Great job!', 'Aus dieser Prüfung kam kein Wächter. Super!') : t('The mistakes from this exam are in your Practice tab.', 'Die Fehler aus dieser Prüfung findest du beim Üben.')}</p>
+            <button className="kbtn" onClick={() => setPeek(null)}><Check size={22} /> {t('OK', 'OK')}</button>
+          </div>
+        </Modal>
+      )}
     </Student>
   )
 }

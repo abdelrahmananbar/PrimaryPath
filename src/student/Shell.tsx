@@ -3,7 +3,7 @@ import type { ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { BookOpen, Check, ChevronLeft, FileText, HelpCircle, LogOut, Mail, Map, Route, ShieldCheck, Star, User, Volume2, X } from 'lucide-react'
 import { Art } from '../art'
-import { Modal, speak, stopSpeaking, useApp } from '../state'
+import { Modal, speak, stopSpeaking, useApp, useV2 } from '../state'
 
 const TABS = [
   { id: 'map', to: '/s/map', icon: Map, en: 'Map', de: 'Karte', bg: 'var(--leaf-tint)', c: 'var(--leaf)' },
@@ -22,6 +22,7 @@ export function useStickerCount() {
 
 export function Student({ title, tab, children }: { title: string; tab: TabId; children: ReactNode }) {
   const { demo, set, t } = useApp()
+  const v2 = useV2()
   const stickers = useStickerCount()
   const [reading, setReading] = useState(false)
   const [menu, setMenu] = useState<'none' | 'me' | 'how'>('none')
@@ -57,6 +58,11 @@ export function Student({ title, tab, children }: { title: string; tab: TabId; c
           <Volume2 size={22} /> {t('Read to me', 'Vorlesen')}
         </button>
         <div className="st-tools">
+          {v2 && (
+            <button className="chunk tool" aria-label={t('Help: how PrimaryPath works', 'Hilfe: So funktioniert PrimaryPath')} title={t('Help', 'Hilfe')} onClick={() => setMenu('how')} style={{ flexDirection: 'column', gap: 0, fontSize: 15 }}>
+              <HelpCircle size={30} /> {t('Help', 'Hilfe')}
+            </button>
+          )}
           <Link to="/s/mail" className="chunk tool" aria-label={`Mailbox, ${demo.unread.length} new`} style={{ color: 'inherit' }}>
             <Mail size={32} />
             {demo.unread.length > 0 && <span className="badge">{demo.unread.length}</span>}

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Check, ChevronDown, ChevronRight, Eye, Flag, Mail, ShieldCheck, Star, Volume2, X } from 'lucide-react'
 import { Art } from '../art'
-import { speak, stopSpeaking, useApp } from '../state'
+import { speak, stopSpeaking, useApp, useV2 } from '../state'
 import { BackBtn, Pip, Spread, Student } from './Shell'
 
 const ANSWERS = [
@@ -24,6 +24,7 @@ const STYLE: Record<string, { bg: string; icon: React.ReactNode }> = {
 
 export function Result() {
   const { t, demo, set } = useApp()
+  const v2 = useV2()
   const nav = useNavigate()
   const [showAll, setShowAll] = useState(false)
   const [listening, setListening] = useState(false)
@@ -87,7 +88,24 @@ export function Result() {
             </div>
             <div className="col">
               <h2 className="dsp" style={{ fontSize: 24 }}>{t('My answers', 'Meine Antworten')}</h2>
-              {shown.map((a) => (
+              {v2 && shown.map((a) => {
+                // Version B: only rows that do something look like buttons, and they say what they do.
+                const inner = (
+                  <>
+                    <span className="mark">{STYLE[a.s].icon}</span>
+                    <span style={{ flex: 1 }}>{a.n} · {t(a.q[0], a.q[1])}<small>{t(a.pts[0], a.pts[1])}</small></span>
+                  </>
+                )
+                return a.s === 'wrong' ? (
+                  <button key={a.n} className="row-a" style={{ background: STYLE[a.s].bg, boxShadow: '0 4px 0 var(--ink)' }} onClick={() => nav('/s/cave')}>
+                    {inner}
+                    <span className="chip" style={{ background: 'var(--grape-tint)', whiteSpace: 'nowrap' }}>{t('Practise', 'Üben')} <ChevronRight size={16} /></span>
+                  </button>
+                ) : (
+                  <div key={a.n} className="row-a" style={{ background: STYLE[a.s].bg }}>{inner}</div>
+                )
+              })}
+              {!v2 && shown.map((a) => (
                 <button
                   key={a.n}
                   className="row-a"
